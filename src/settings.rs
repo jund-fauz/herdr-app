@@ -409,6 +409,10 @@ pub struct Person {
     /// (agent_resume.rs), through a hook in their own settings. On unless set to false.
     #[serde(skip_serializing_if = "is_true")]
     pub resume_agents: bool,
+    /// Show the official Herdr's spaces and agents, by using its core session
+    /// (main.rs). Read at start. On unless set to false.
+    #[serde(skip_serializing_if = "is_true")]
+    pub sync_herdr: bool,
     /// Allow terminal programs (including remote ones) to copy text locally.
     #[serde(skip_serializing_if = "is_true")]
     pub clipboard_write: bool,
@@ -507,6 +511,7 @@ impl Default for Person {
             ui_font: None,
             telemetry: true,
             resume_agents: true,
+            sync_herdr: true,
             clipboard_write: true,
             copy_on_select: true,
             pane_scrollbars: true,
@@ -819,6 +824,12 @@ pub fn telemetry_setting(person: &Result<Person, String>) -> bool {
         Ok(p) => p.telemetry,
         Err(_) => raw_setting("telemetry").unwrap_or(true),
     }
+}
+
+/// Read before the app starts, even when the file has another problem: an
+/// explicit `false` always counts.
+pub fn sync_herdr_setting() -> bool {
+    raw_setting("sync_herdr").unwrap_or(true)
 }
 
 /// Honor an update choice even if another setting is invalid. Keep the current
@@ -1364,7 +1375,7 @@ mod tests {
     /// settings.json key.
     #[test]
     fn the_guide_explains_every_setting() {
-        let all = Person { core: Some(String::new()), wsl: Some(String::new()), font: Some(String::new()), font_size: Some(1.0), font_weight: Some(400), font_weight_bold: Some(700), ui_font: Some(String::new()), telemetry: false, resume_agents: false, clipboard_write: false, copy_on_select: false, appearance: Appearance::Light, updates: UpdateMode::Off, notifications: NotificationDelivery::System, theme: Some(crate::layout::ThemeChoice::One(String::new())), colors: [("text".into(), String::new())].into(), layouts: serde_json::json!({"example":{"compact":true}}), ..Person::default() };
+        let all = Person { core: Some(String::new()), wsl: Some(String::new()), font: Some(String::new()), font_size: Some(1.0), font_weight: Some(400), font_weight_bold: Some(700), ui_font: Some(String::new()), telemetry: false, resume_agents: false, sync_herdr: false, clipboard_write: false, copy_on_select: false, appearance: Appearance::Light, updates: UpdateMode::Off, notifications: NotificationDelivery::System, theme: Some(crate::layout::ThemeChoice::One(String::new())), colors: [("text".into(), String::new())].into(), layouts: serde_json::json!({"example":{"compact":true}}), ..Person::default() };
         let keys: Vec<String> = serde_json::to_value(&all).unwrap().as_object().unwrap().keys().cloned().collect();
         let guide = include_str!("../defaults/AGENTS.md");
         let section = guide.split("## The person").nth(1).and_then(|s| s.split("\n## ").next()).unwrap_or_default();

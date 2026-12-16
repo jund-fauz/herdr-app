@@ -68,8 +68,9 @@ agents. The app shows them and arranges them in spaces and tabs.
 Home: ~/.config/herdr-advanced (HERDR_APP_HOME picks another).
 ";
 
-/// Herdr Advanced runs beside the official Herdr: its own name, home folder
-/// and core session, so neither shows or changes the other's windows.
+/// Herdr Advanced runs beside the official Herdr, with its own name, settings
+/// and window. Both show the same spaces and agents, which live in the core;
+/// `sync_herdr: false` gives this app a core session of its own.
 const APP_NAME: &str = "Herdr Advanced";
 const APP_ID: &str = "herdr-advanced";
 
@@ -81,7 +82,7 @@ fn keep_apart() {
         // SAFETY: called first in main, with no other thread running.
         unsafe { std::env::set_var("HERDR_APP_HOME", home) };
     }
-    if unset("HC_SESSION") {
+    if unset("HC_SESSION") && !settings::sync_herdr_setting() {
         // SAFETY: as above.
         unsafe { std::env::set_var("HC_SESSION", APP_ID) };
     }

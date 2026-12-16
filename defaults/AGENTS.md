@@ -1080,6 +1080,10 @@ What's about the user, never a look:
   terminal content, names of files, folders, spaces or the person's own
   mods; nothing from herdr-core. `DO_NOT_TRACK=1` or `HERDR_TELEMETRY=0`
   turns it off for one run. A build from source never sends.
+- `sync_herdr`: Herdr Advanced shows the same spaces, tabs and agents as the
+  official Herdr app, by using the same core session (default `true`; Settings >
+  Agents). `false` gives it a session of its own (`HC_SESSION=herdr-advanced`).
+  Read at start: quit and reopen to apply. Settings, layouts and mods are never shared.
 - `resume_agents`: brings Claude Code and Codex back in their panes, in
   the same conversation, after a reboot or core crash (default `true`;
   Settings > Agents). It adds a `SessionStart` and a `UserPromptSubmit` hook running
