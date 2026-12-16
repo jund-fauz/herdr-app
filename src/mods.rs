@@ -100,7 +100,8 @@ pub fn write_workspace() -> std::io::Result<()> {
         }
     }
     std::fs::create_dir_all(mods_dir())?;
-    write_if_changed(&dir.join("AGENTS.md"), AGENTS_MD)?;
+    // The guide names the official app's folder; agents must edit this one.
+    write_if_changed(&dir.join("AGENTS.md"), &AGENTS_MD.replace("~/.config/herdr-app", "~/.config/herdr-advanced"))?;
     // Agents read AGENTS.md now; the pointer file we used to write goes (only ours).
     if std::fs::read_to_string(dir.join("CLAUDE.md")).is_ok_and(|s| s == "@AGENTS.md\n") {
         let _ = std::fs::remove_file(dir.join("CLAUDE.md"));
