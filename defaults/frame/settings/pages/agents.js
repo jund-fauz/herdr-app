@@ -7,7 +7,7 @@ export const agentsPage = {
       .child(this.group(t, "After a restart", [
         this.row(
           t,
-          "Reopen agents",
+          "Reopen agents, experimental",
           "When your computer restarts, Claude Code and Codex come back in their panes, in the same conversation.",
           this.toggle(t, "st-resume-agents", on, (_e, cx) =>
             this.change((p) => {

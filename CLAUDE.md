@@ -1,0 +1,9 @@
+# Herdr Advanced (fork of herdrdev/herdr-app)
+
+Read AGENTS.md for how the code is built and tested. This file adds the fork's own rules.
+
+- **New features are on by default**, labelled ", experimental" in Settings, with a switch; a person's "off" is always kept. Same as Seamlink decision 0130 (a feature that is off never gets tested). Set by the user on 2026-12-16.
+- Runs beside the official Herdr: own home (`~/.config/herdr-advanced`), core session (`HC_SESSION=herdr-advanced`), name and app id (`keep_apart` in src/main.rs). Keep it that way when merging `upstream/master`.
+- Never build with `HERDR_APP_RELEASE`: it would update itself to the official release.
+- Installer: `cargo +stable-x86_64-pc-windows-msvc build --release --locked`, then `scripts\installer-windows.ps1` (writes `dist\HerdrAdvanced-Setup-<version>.exe`). Needs Zig 0.16.0 and libclang.
+- Changing Cargo.toml changes its fingerprint in THIRD-PARTY-NOTICES (tests/notices.rs).
