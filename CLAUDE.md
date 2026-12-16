@@ -7,3 +7,4 @@ Read AGENTS.md for how the code is built and tested. This file adds the fork's o
 - Never build with `HERDR_APP_RELEASE`: it would update itself to the official release.
 - Installer: `cargo +stable-x86_64-pc-windows-msvc build --release --locked`, then `scripts\installer-windows.ps1` (writes `dist\HerdrAdvanced-Setup-<version>.exe`). Needs Zig 0.16.0 and libclang.
 - Changing Cargo.toml changes its fingerprint in THIRD-PARTY-NOTICES (tests/notices.rs).
+- **Build and test on this PC only.** No GitHub Actions and no Codespaces for this fork: the user keeps those for Seamlink (2026-12-16). Don't push to `master` or open PRs here, which would start the upstream workflows. Build environment: dot-source `C:\Users\mujad\.cache\herdr-build\env.ps1`.
