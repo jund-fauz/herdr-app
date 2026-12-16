@@ -1,6 +1,7 @@
 // Windows: a window app, but tests inherit Cargo's console for their child processes.
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 
+mod agent_resume;
 mod alert;
 mod badge;
 mod bench;
@@ -106,6 +107,10 @@ fn prepare_wsl_check() -> Result<(), String> {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    // Run by agents, on every prompt: nothing else may start or print.
+    if args.get(1).is_some_and(|arg| arg == agent_resume::HOOK) {
+        return agent_resume::run_hook(args.get(2).map(String::as_str));
+    }
     #[cfg(target_os = "macos")]
     macos_check::startup(&args);
     #[cfg(windows)]

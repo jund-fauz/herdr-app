@@ -140,7 +140,8 @@ the highlighted line shows where it will land.
   terminal, and a program exiting closes its pane, even if Herdr was closed.
   Terminal panes are kept by their machine's core (`keep: true`). A lost
   terminal (core crash, reboot, logout) gets a shell in its last folder,
-  with the same address; its original command is never run again. Splits
+  with the same address; its original command is never run again, unless the
+  program reported how to resume it (OSC 7577; see `resume_agents`). Splits
   and mod panes stay. An exited or killed terminal is closed, not restarted.
   Focus, zoom, recent spaces, settled tabs and seen attention stay on this screen.
 - Every terminal is a core terminal. Herdr labels the ones it starts with
@@ -888,7 +889,7 @@ The main ones:
   `layout.reset {name?}` (reset a shipped layout and its clicks),
   `layout.clone {name, as?}` (duplicate, then switch; default `<name>-copy`).
 - App: `mod.clone {name, as?}` (duplicate; default `<name>-copy`), `mod.open {name}` (again: closes it), `overlay.close {id?}`, `app.help` (again: closes it), `app.palette` (again: closes it), `app.settings {section?}` (open or raise the movable Settings window and optionally select a section)
-  (sections: `look`, `machines`, `alerts`, `updates`, `privacy`, and `keyboard` on macOS; Machines lists, updates, renames and removes ssh machines; settings edit the same files you do).
+  (sections: `look`, `machines`, `agents`, `alerts`, `updates`, `privacy`, and `keyboard` on macOS; Machines lists, updates, renames and removes ssh machines; settings edit the same files you do).
   `app.check_updates` (check on demand, including when automatic checks are off), `app.download_update` (stage a release reported by `updates().app.available`), `app.update_core` (a newer herdr-core of this generation, terminals kept;
   never one a package manager owns), `app.welcome`, `app.whats_new`, `app.feedback {message?, from?}` (from `"person"` or `"agent"`; opens a review window, where the person can paste up to 3 screenshots; never sends until the person clicks Send), `app.reset`,
   `app.theme {name}`, `app.zoom_in`, `app.zoom_out`, `app.zoom_reset`,
@@ -1078,6 +1079,15 @@ What's about the user, never a look:
   terminal content, names of files, folders, spaces or the person's own
   mods; nothing from herdr-core. `DO_NOT_TRACK=1` or `HERDR_TELEMETRY=0`
   turns it off for one run. A build from source never sends.
+- `resume_agents`: `true` brings Claude Code and Codex back in their panes, in
+  the same conversation, after a reboot or core crash (default `false`;
+  Settings > Agents). It adds a `SessionStart` and a `UserPromptSubmit` hook running
+  `herdr-app resume-hook` to `~/.claude/settings.json` and `~/.codex/hooks.json`;
+  setting it to `false` while Herdr is open removes them. Model, permission and
+  similar flags are kept; prompts aren't sent again, and work in progress
+  stops where it was. Codex runs the hook once the person trusts it. One-shot
+  runs (`claude -p`, `codex exec`), WSL and other machines aren't covered. On
+  Windows the core's shell must be PowerShell.
 
 ## Programs: `programs.json`
 

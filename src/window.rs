@@ -1169,8 +1169,21 @@ impl AppWindow {
             match loaded {
                 Ok(p) => {
                     self.option_projection_dirty = true;
+                    let resumed = self.person.resume_agents;
                     self.person = p;
                     let _ = std::fs::remove_file(file("settings.error"));
+                    // Off removes hooks only when it was just turned off: another
+                    // home's Herdr (a sandbox, a test) must not undo this person's.
+                    if self.person.resume_agents || resumed {
+                        let synced = if self.person.resume_agents && crate::wsl::active().is_some() {
+                            Err("not available while this computer's terminals run in WSL".into())
+                        } else {
+                            crate::agent_resume::sync(self.person.resume_agents)
+                        };
+                        if let Err(e) = synced {
+                            self.report("settings", &format!("resume_agents: {e}"));
+                        }
+                    }
                 }
                 Err(e) => self.report("settings", &e),
             }

@@ -1,0 +1,61 @@
+# This fork's Windows build: tests, then herdr-app.exe as an artifact.
+# Built without HERDR_APP_RELEASE, so it never updates itself to the official
+# release (which lacks this fork's changes).
+name: fork windows build
+on:
+  push:
+    branches: ["feat/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fork-windows-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  RUST_TOOLCHAIN: 1.95.0
+  ZIG_VERSION: 0.16.0
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: ${{ env.ZIG_VERSION }}
+      - run: echo "LIBCLANG_PATH=C:\\Program Files\\LLVM\\bin" >> "$GITHUB_ENV"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: fork-windows-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'vendor/**', 'crates/**') }}
+      - name: Keep unchanged sources fresh
+        run: scripts/ci-sources restore
+      - name: Build
+        run: cargo build --release --locked
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: herdr-app-windows-x86_64
+          path: target/release/herdr-app.exe
+          if-no-files-found: error
+          retention-days: 7
+      - name: Test
+        run: >
+          cargo test --locked -p herdr-app
+          --config 'profile.dev.package."*".opt-level=0'
+          --config 'profile.dev.package.herdr-shell.opt-level=0'
+          -- --skip shot_pixels
