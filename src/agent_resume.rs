@@ -403,6 +403,10 @@ mod platform {
 /// Makes both agents' hooks match `resume_agents`. An agent that was never
 /// set up here (no config folder) is left alone.
 pub fn sync(on: bool) -> Result<(), String> {
+    // On by default, and tests open windows: they must not edit this person's agents.
+    if cfg!(test) {
+        return Ok(());
+    }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let exe = exe.to_str().ok_or("Herdr's own path isn't readable text")?;
     let failed: Vec<String> = Agent::ALL

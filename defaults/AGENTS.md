@@ -1080,8 +1080,8 @@ What's about the user, never a look:
   terminal content, names of files, folders, spaces or the person's own
   mods; nothing from herdr-core. `DO_NOT_TRACK=1` or `HERDR_TELEMETRY=0`
   turns it off for one run. A build from source never sends.
-- `resume_agents`: `true` brings Claude Code and Codex back in their panes, in
-  the same conversation, after a reboot or core crash (default `false`;
+- `resume_agents`: brings Claude Code and Codex back in their panes, in
+  the same conversation, after a reboot or core crash (default `true`;
   Settings > Agents). It adds a `SessionStart` and a `UserPromptSubmit` hook running
   `herdr-app resume-hook` to `~/.claude/settings.json` and `~/.codex/hooks.json`;
   setting it to `false` while Herdr is open removes them. Model, permission and
