@@ -20,3 +20,4 @@ Jebakan yang sudah pernah ditemui dicatat di [`gotchas.md`](gotchas.md). Baca fi
 ## Jurnal
 
 - [2026-12-16](journal/2026-12-16.md)
+- [2026-12-17](journal/2026-12-17.md)

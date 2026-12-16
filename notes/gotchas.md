@@ -15,3 +15,4 @@ Baca file ini sebelum mulai kerja. Setiap kali menemukan jebakan baru, tambahkan
 ## Menjalankan app
 
 - **Sesi Claude sering jalan di dalam Herdr resmi.** Jangan menghentikan app atau core-nya. Untuk uji coba, pakai `HERDR_APP_HOME` dan `HC_SESSION` sementara.
+- **Terminal berlabel `herdr.space` yang belum ada di layout langsung ditaruh oleh app Herdr mana pun di core yang sama.** Gejala: susunan panel rusak, id panelnya `adopt:...`. Pasang label setelah layout tersimpan. Kalau dua app menulis layout bersamaan, yang kalah ditimpa seluruhnya.
