@@ -34,13 +34,18 @@ function items(p, git) {
       const toProgram = term?.labels?.["herdr.right-click"] === "program";
       // A terminal shown outside a tab (a layout terminal block, a window) has
       // no pane to split, zoom or close: its pane is the block's id.
-      const inTab = panes().some((pane) => pane.pane === tg.pane);
+      const me = panes().find((pane) => pane.pane === tg.pane);
+      const inTab = Boolean(me);
+      const count = me ? panes().filter((pane) => pane.tab === me.tab).length : 0;
       return [
         ...(inTab
           ? [
               ["Rename", "pane.rename", { pane: tg.pane }],
               ["Split right", "pane.split", { direction: "right", pane: tg.pane }],
               ["Split down", "pane.split", { direction: "down", pane: tg.pane }],
+              // The tab filled up to that many panes, the largest a square.
+              ...[2, 3, 4].filter((n) => n > count).map((n) => [n === 4 ? "4 panes (square)" : `${n} panes`, "pane.grid", { count: n, pane: tg.pane }]),
+              ...(count === 4 ? [["Arrange in a square", "pane.grid", { count: 4, pane: tg.pane }]] : []),
               ["Zoom", "pane.zoom", { pane: tg.pane }],
             ]
           : []),
@@ -81,7 +86,7 @@ function items(p, git) {
 }
 
 function menuIcon(command, args) {
-  const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command.endsWith(".new") ? "plus" : command === "worktree" ? "git-branch" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.zoom" ? "square" : "terminal";
+  const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command.endsWith(".new") ? "plus" : command === "worktree" ? "git-branch" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.grid" ? "layout-grid" : command === "pane.zoom" ? "square" : "terminal";
   return `mods/workspace-chrome/${name}.svg`;
 }
 

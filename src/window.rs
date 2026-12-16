@@ -468,6 +468,8 @@ enum LaunchTarget {
     Space { name: String, tab_name: String },
     Tab { name: String },
     Split { target: String, axis: Axis },
+    /// Joins its tab's grid (`pane.grid`).
+    Grid,
 }
 
 struct TerminalLaunch {
@@ -3080,6 +3082,16 @@ impl AppWindow {
                 }
                 json!({ "pane": pane, "terminal": address })
             }
+            LaunchTarget::Grid => {
+                if !self.model.space(&space).is_some_and(|s| s.machine == machine && s.tabs.iter().any(|t| t.id == tab)) {
+                    return Err("the target tab changed during launch".into());
+                }
+                let block = Node::block(pane.clone(), Content::Terminal { terminal: address.to_owned() });
+                if !self.model.grid(&tab, Some(block)) {
+                    return Err("the target tab changed during launch".into());
+                }
+                json!({ "pane": pane, "terminal": address })
+            }
         };
         self.born.borrow_mut().insert(address.to_owned(), Instant::now());
         // Follow the launch folder until the first live folder report arrives.
@@ -3204,6 +3216,42 @@ impl AppWindow {
             target: LaunchTarget::Split { target, axis },
             machine: on, space, tab: ctx, pane: new, focus: true, argv, cwd, follow, size,
         })
+    }
+
+    /// Arranges a pane's tab as a grid of `count` panes, starting the terminals
+    /// it lacks. They start together; each joins the grid when it's ready.
+    fn pane_grid(&mut self, args: &Value, window: &mut Window, cx: &mut Context<Self>) -> Result<Value, String> {
+        let max = crate::model::GRID_MAX;
+        let count = args.get("count").and_then(|v| v.as_u64().or_else(|| v.as_str()?.parse().ok()));
+        let count = count.map(|n| n as usize).filter(|n| (2..=max).contains(n)).ok_or_else(|| format!("pane.grid count is 2 to {max}"))?;
+        let target = Self::owned(args, "pane").or_else(|| self.model.focused_pane()).ok_or("no pane to arrange")?;
+        let Some(tab) = self.model.tab_of(&target).map(|t| t.id.clone()) else { return Err(format!("no pane {target:?}")) };
+        let shown = self.model.active_tab().is_some_and(|t| t.id == tab);
+        // The finished grid, for the new terminals' first size; its ids aren't kept.
+        let grid = |root, new| crate::model::grid_tree(root, new, || "initial-size".into());
+        let root = self.model.tab(&tab).map(|t| t.root.clone()).and_then(|root| grid(root, None));
+        let mut full = root.ok_or_else(|| format!("pane.grid arranges tabs with up to {max} panes"))?;
+        let mut launches = Vec::new();
+        for _ in full.panes().len()..count {
+            let mut launch = self.prepare_split(Some(target.clone()), Axis::Row, None, None, window)?;
+            self.require_document(launch.machine.as_deref())?;
+            launch.target = LaunchTarget::Grid;
+            launch.focus = false;
+            let block = Node::block(launch.pane.clone(), Content::Terminal { terminal: String::new() });
+            full = grid(full, Some(block)).expect("room for another pane");
+            launches.push(launch);
+        }
+        for launch in &mut launches {
+            launch.size = if shown { self.initial_size(&full, &launch.pane, window) } else { None };
+        }
+        let panes: Vec<String> = launches.iter().map(|l| l.pane.clone()).collect();
+        self.model.grid(&tab, None);
+        self.sync(window, cx);
+        self.flush_documents(false, window, cx);
+        for launch in launches {
+            self.start_launch(launch, "pane.grid", None, window, cx);
+        }
+        Ok(json!({ "ok": true, "tab": tab, "new_panes": panes }))
     }
 
     /// A mod as a pane beside the target (a viewer next to the shell).
@@ -3546,7 +3594,7 @@ impl AppWindow {
             if !args.is_object() { args = json!({}); }
             args["machine"] = json!(machine);
         }
-        if matches!(name, "space.new" | "space.close" | "space.rename" | "space.move" | "tab.new" | "tab.close" | "tab.rename" | "tab.move" | "pane.split" | "pane.close" | "pane.swap" | "pane.rename" | "pane.resize" | "terminal.keep" | "terminal.park") {
+        if matches!(name, "space.new" | "space.close" | "space.rename" | "space.move" | "tab.new" | "tab.close" | "tab.rename" | "tab.move" | "pane.split" | "pane.grid" | "pane.close" | "pane.swap" | "pane.rename" | "pane.resize" | "terminal.keep" | "terminal.park") {
             let node = ["id", "space", "pane"].into_iter().find_map(|k| Self::arg(&args, k));
             let target = node.and_then(|id| self.model.space(id).or_else(|| self.model.space_of(id))).or_else(|| self.model.active_space());
             let machine = if name == "space.new" { Self::arg(&args, "machine") }
@@ -3558,6 +3606,9 @@ impl AppWindow {
             && let Some(space) = Self::arg(&args, "id").and_then(|id| self.model.space_of(id))
             && let Err(error) = self.require_document(space.machine.as_deref())
         { return json!({"error":error}); }
+        if name == "pane.grid" {
+            return self.pane_grid(&args, window, cx).unwrap_or_else(|error| json!({ "error": error }));
+        }
         match self.prepare_launch(name, &args, person, window) {
             Ok(Some(launch)) => {
                 if let Err(error) = self.require_document(launch.machine.as_deref()) {
@@ -6154,7 +6205,7 @@ fn swap_by(args: &Value) -> Result<SwapBy<'_>, String> {
 
 fn needs_model_pane(name: &str, args: &Value) -> bool {
     match name {
-        "pane.split" | "pane.close" | "pane.zoom" | "pane.swap" | "pane.rename" | "pane.resize" | "terminal.show" => AppWindow::arg(args, "pane").is_none(),
+        "pane.split" | "pane.grid" | "pane.close" | "pane.zoom" | "pane.swap" | "pane.rename" | "pane.resize" | "terminal.show" => AppWindow::arg(args, "pane").is_none(),
         "pane.go" => true,
         "terminal.open" | "terminal.keep" => matches!(AppWindow::arg(args, "place"), Some("right" | "down")),
         _ => false,
@@ -8811,6 +8862,43 @@ export default class extends View {
             assert_eq!(this.model.focused_pane().as_deref(), Some("pb"));
             assert_eq!((this.veil(Some(0.5), "pa"), this.veil(Some(0.5), "pb")), (None, None), "a zoomed tab isn't veiled");
         }));
+    }
+
+    #[test]
+    fn a_pane_grid_starts_the_terminals_it_lacks() {
+        in_own_process("pane_grid_launch");
+    }
+
+    #[gpui::test]
+    fn pane_grid_launch(cx: &mut gpui::TestAppContext) {
+        use serde_json::json;
+        if !running_alone("pane_grid_launch") { return; }
+        let (view, cx) = open_window(cx, "unused", "", json!({"id":"test","type":"row","children":[]}));
+        let started = std::sync::atomic::AtomicUsize::new(0);
+        let core = crate::hc::with_test_rpc(move |request| {
+            if request["method"] != "terminal.run" { return Some(Ok(json!({}))); }
+            let n = started.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Some(Ok(json!({"address": format!("t-grid-{n}")})))
+        });
+        view.update_in(cx, |this, window, cx| {
+            this.core = core;
+            this.documents.entry(String::new()).or_default().available = true;
+            this.model.add_space("s1", "one", "", crate::model::Tab::new("a", "", "pa", "ta"));
+            for count in [json!(1), json!(5), json!("x")] {
+                assert!(this.run_as("pane.grid", json!({"count":count}), false, window, cx).get("error").is_some());
+            }
+            let reply = this.run_as("pane.grid", json!({"pane":"pa","count":4}), false, window, cx);
+            assert_eq!(reply["new_panes"].as_array().unwrap().len(), 3, "{reply}");
+        });
+        cx.run_until_parked();
+        view.update_in(cx, |this, window, cx| {
+            let root = this.model.tab("a").unwrap().root.clone();
+            assert_eq!(root.panes().len(), 4);
+            assert_eq!(root.children().iter().map(|c| c.children().len()).collect::<Vec<_>>(), [2, 2]);
+            assert_eq!(this.model.focused_pane().as_deref(), Some("pa"));
+            assert!(this.pending_launches.is_empty());
+            assert!(this.run_as("pane.grid", json!({"count":4}), false, window, cx)["new_panes"].as_array().unwrap().is_empty());
+        });
     }
 
     #[test]

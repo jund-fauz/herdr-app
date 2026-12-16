@@ -113,6 +113,15 @@ Split a pane (default: the focused one) "right" or "down" with a new terminal, o
 | `mod` | no |
 | `props` | no |
 
+## `pane.grid`
+
+Arrange a pane's tab (default: the focused one) as a grid of 2 to 4 equal panes (4: a square), starting the terminals it lacks. Panes already there keep running.
+
+| Argument | Required |
+|---|---|
+| `count` | yes |
+| `pane` | no |
+
 ## `pane.close`
 
 Close a pane and end its terminal.

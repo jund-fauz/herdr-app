@@ -35,9 +35,10 @@ jobs:
         with:
           version: ${{ env.ZIG_VERSION }}
       - run: echo "LIBCLANG_PATH=C:\\Program Files\\LLVM\\bin" >> "$GITHUB_ENV"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cache
         with:
-          path: |
+          path: &cache-paths |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
@@ -53,6 +54,19 @@ jobs:
           path: target/release/herdr-app.exe
           if-no-files-found: error
           retention-days: 7
+      - name: Build tests
+        run: >
+          cargo test --locked -p herdr-app --no-run
+          --config 'profile.dev.package."*".opt-level=0'
+          --config 'profile.dev.package.herdr-shell.opt-level=0'
+      # Before the tests run, so a failing one doesn't cost the next build its cache.
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: scripts/ci-sources record
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *cache-paths
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: Test
         run: >
           cargo test --locked -p herdr-app

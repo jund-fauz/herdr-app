@@ -105,6 +105,40 @@ pub fn priority(status: Option<&str>) -> u8 {
     }
 }
 
+/// The most panes `pane.grid` arranges.
+pub const GRID_MAX: usize = 4;
+
+/// A tab's panes as a grid of up to four equal ones: two side by side, three
+/// with the right half in two, four in a square. `new` joins where it moves
+/// the others least. None: too many panes, or a tab arranged with more than
+/// rows and columns.
+pub fn grid_tree(mut root: Node, new: Option<Node>, mut fresh: impl FnMut() -> String) -> Option<Node> {
+    if root.axis().is_none() || root.walk().iter().any(|n| n.hidden || !(n.is_pane() || n.axis().is_some())) {
+        return None;
+    }
+    let mut left: Vec<Node> = root.panes().into_iter().cloned().collect();
+    if let Some(new) = new {
+        left.insert(if left.len() == 2 { 2 } else { left.len().min(1) }, new);
+    }
+    if left.is_empty() || left.len() > GRID_MAX {
+        return None;
+    }
+    for pane in &mut left {
+        pane.size = None;
+    }
+    let right = left.split_off(if left.len() == 4 { 2 } else { 1 });
+    let mut columns = Vec::new();
+    for mut column in [left, right] {
+        if column.len() < 2 {
+            columns.append(&mut column);
+        } else {
+            columns.push(Node::container(fresh(), Axis::Column, column));
+        }
+    }
+    // The tab's own node stays: its id is the tab's.
+    root.kind = crate::layout::Kind::Row { children: columns };
+    Some(root)
+}
 impl Tab {
     /// A tab with one terminal pane.
     pub fn new(id: &str, name: &str, pane_id: &str, address: &str) -> Tab {
@@ -357,6 +391,17 @@ impl Model {
         true
     }
 
+    /// Arranges a tab as a grid (`grid_tree`), adding `new`; the focused pane stays.
+    pub fn grid(&mut self, tab: &str, new: Option<Node>) -> bool {
+        let Some(space) = self.spaces.iter().position(|s| s.tabs.iter().any(|t| t.id == tab)) else { return false };
+        let machine = self.spaces[space].machine.clone();
+        let Some(root) = self.tab(tab).map(|t| t.root.clone()) else { return false };
+        let Some(root) = grid_tree(root, new, || self.fresh_id_on("s", machine.as_deref())) else { return false };
+        let tab = self.spaces[space].tabs.iter_mut().find(|t| t.id == tab).unwrap();
+        tab.root = root;
+        tab.zoomed = None;
+        true
+    }
     /// Rearranges existing panes in one tab without changing their terminal addresses.
     /// No edge swaps their places; an edge places the source beside the target.
     pub fn move_pane(&mut self, source: &str, target: &str, edge: Option<crate::layout::Edge>) -> bool {
@@ -1018,6 +1063,39 @@ mod tests {
         assert_eq!(m.swap_panes(&container, "x1"), Err(format!("no pane {container:?}")));
         assert_eq!(m.swap_panes("x1", &container), Err(format!("no target pane {container:?}")));
         assert_eq!(pane_order(&m, "c1"), ["x1", "x2", "x3"]);
+    }
+
+    #[test]
+    fn a_grid_grows_to_a_square_and_keeps_panes_in_place() {
+        fn shape(n: &Node) -> String {
+            let inner = || n.children().iter().map(shape).collect::<Vec<_>>().join(" ");
+            match n.axis() {
+                Some(Axis::Row) => format!("[{}]", inner()),
+                Some(Axis::Column) => format!("({})", inner()),
+                None => n.id.clone(),
+            }
+        }
+        let mut m = model_with_one();
+        for (pane_id, expected) in [("x2", "[x1 x2]"), ("x3", "[x1 (x2 x3)]"), ("x4", "[(x1 x4) (x2 x3)]")] {
+            assert!(m.grid("c1", Some(pane(pane_id, pane_id))));
+            assert_eq!(shape(&m.tab("c1").unwrap().root), expected);
+            // Arranging it again changes nothing.
+            assert!(m.grid("c1", None));
+            assert_eq!(shape(&m.tab("c1").unwrap().root), expected);
+        }
+        assert_eq!(m.tab("c1").unwrap().root.id, "c1");
+        assert_eq!(m.focused_pane().as_deref(), Some("x1"));
+        assert!(m.tab("c1").unwrap().root.walk().iter().all(|n| n.size.is_none()), "equal shares");
+        assert!(!m.grid("c1", Some(pane("x5", "x5"))), "four at most");
+        assert_eq!(m.tab("c1").unwrap().root.panes().len(), 4);
+
+        // Four in a row become a square too.
+        let mut m = model_with_one();
+        for (at, new) in [("x1", "x2"), ("x2", "x3"), ("x3", "x4")] {
+            m.split(at, Axis::Row, new, new);
+        }
+        assert!(m.grid("c1", None));
+        assert_eq!(shape(&m.tab("c1").unwrap().root), "[(x1 x2) (x3 x4)]");
     }
 
     #[test]
