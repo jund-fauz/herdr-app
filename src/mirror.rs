@@ -119,6 +119,11 @@ impl Document {
         }
     }
 
+    /// Whether a tab has a pane for this terminal (its own machine's address).
+    pub fn shows(&self, terminal: &str) -> bool {
+        self.spaces.iter().flat_map(|s| &s.tabs).any(|t| t.root.terminals().iter().any(|n| n.terminal() == Some(terminal)))
+    }
+
     pub fn replace(&self, model: &mut Model, machine: Option<&str>) {
         let view = View::capture(model);
         let at = model.spaces.iter().position(|s| s.machine.as_deref() == machine).unwrap_or(model.spaces.len());

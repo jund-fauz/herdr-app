@@ -581,6 +581,9 @@ pub struct AppWindow {
     core_generation: u64,
     /// Launch labels keep a terminal list event from placing a pane before its run reply.
     pending_launches: HashSet<String>,
+    /// New terminals' space and tab labels, waiting for the layout that places
+    /// them: another Herdr on this core places any labeled terminal it can't find.
+    unlabeled: HashMap<String, Value>,
     launch_view: LaunchView,
     navigation_revision: u64,
     checking_closed: bool,
@@ -692,7 +695,8 @@ impl AppWindow {
             picked_theme: None,
             layout_file_ok: true,
             written_view: String::new(),
-            person: settings::Person::default(),
+            // Not on until the file is read: starting with it off isn't turning it off.
+            person: settings::Person { resume_agents: false, ..Default::default() },
             notification_prefix: format!("herdr-app/{:x}/", SystemTime::UNIX_EPOCH.elapsed().unwrap_or_default().as_nanos()),
             notification_actions: VecDeque::new(),
             reply: None,
@@ -707,6 +711,7 @@ impl AppWindow {
             born: RefCell::new(HashMap::new()),
             core_generation: 0,
             pending_launches: HashSet::new(),
+            unlabeled: HashMap::new(),
             launch_view: LaunchView::default(),
             navigation_revision: 0,
             checking_closed: false,
@@ -2487,6 +2492,7 @@ impl AppWindow {
                 if first && let Some(view) = &self.initial_view { view.apply_machine(&mut self.model, on); }
                 changed = true;
             }
+            self.label_placed(&machine, &document, cx);
             if conflict {
                 self.layout_notice("Layout changed elsewhere", "The other screen's layout is shown.", window, cx);
             }
@@ -2959,6 +2965,26 @@ impl AppWindow {
         }
     }
 
+    /// Labels new terminals with their space and tab, now that the saved layout
+    /// shows them. One whose place was lost to another screen's write is labeled
+    /// too, so it's placed again instead of running unseen.
+    fn label_placed(&mut self, machine: &str, saved: &crate::mirror::Document, cx: &mut Context<Self>) {
+        let on = (!machine.is_empty()).then_some(machine);
+        let mut calls = Vec::new();
+        self.unlabeled.retain(|addr, labels| {
+            let here = addr.split_once('/').map(|(m, _)| m) == on;
+            let waiting = self.model.pane_of(addr).is_some() && !saved.shows(crate::mirror::local(addr, on));
+            if here && !waiting { calls.push(json!({"terminal":addr, "labels":labels})); }
+            !here || waiting
+        });
+        if calls.is_empty() { return; }
+        let core = self.core.clone();
+        let label = move || for params in calls {
+            if let Err(e) = core.call("terminal.label", params) { tracing::warn!("cannot label a new terminal: {e:#}"); }
+        };
+        if self.draining { label() } else { cx.background_executor().spawn(async move { label() }).detach() }
+    }
+
     fn launch_pending(&self, record: &Value) -> bool {
         record.pointer("/labels/herdr.launch").and_then(Value::as_str)
             .is_some_and(|id| self.pending_launches.contains(id))
@@ -2978,9 +3004,8 @@ impl AppWindow {
         let job = cx.background_executor().spawn(async move {
             let on = launch.machine.as_deref();
             let argv = launch.argv.as_deref().unwrap_or_default();
+            // Its space and tab follow once the layout is saved (label_placed).
             let labels = json!({
-                "herdr.space": crate::mirror::local(&launch.space, on),
-                "herdr.tab": crate::mirror::local(&launch.tab, on),
                 "herdr.seen": "0",
                 "herdr.launch": launch.pane,
             });
@@ -3040,6 +3065,10 @@ impl AppWindow {
 
     fn commit_launch(&mut self, launch: TerminalLaunch, address: &str, cwd: String, same_view: bool) -> Result<Value, String> {
         let TerminalLaunch { target, machine, space, tab, pane, focus, .. } = launch;
+        let labels = json!({
+            "herdr.space": crate::mirror::local(&space, machine.as_deref()),
+            "herdr.tab": crate::mirror::local(&tab, machine.as_deref()),
+        });
         self.require_document(machine.as_deref())?;
         if self.model.pane_of(address).is_some() {
             return Err("the terminal was already placed during launch".into());
@@ -3093,6 +3122,7 @@ impl AppWindow {
                 json!({ "pane": pane, "terminal": address })
             }
         };
+        self.unlabeled.insert(address.to_owned(), labels);
         self.born.borrow_mut().insert(address.to_owned(), Instant::now());
         // Follow the launch folder until the first live folder report arrives.
         if !cwd.is_empty() {
@@ -8875,8 +8905,12 @@ export default class extends View {
         if !running_alone("pane_grid_launch") { return; }
         let (view, cx) = open_window(cx, "unused", "", json!({"id":"test","type":"row","children":[]}));
         let started = std::sync::atomic::AtomicUsize::new(0);
+        let labeled = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let seen = labeled.clone();
         let core = crate::hc::with_test_rpc(move |request| {
+            if request["method"] == "terminal.label" { seen.lock().unwrap().push(request["params"].clone()); }
             if request["method"] != "terminal.run" { return Some(Ok(json!({}))); }
+            assert!(request.pointer("/params/labels/herdr.space").is_none(), "another Herdr would place it first");
             let n = started.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             Some(Ok(json!({"address": format!("t-grid-{n}")})))
         });
@@ -8898,7 +8932,19 @@ export default class extends View {
             assert_eq!(this.model.focused_pane().as_deref(), Some("pa"));
             assert!(this.pending_launches.is_empty());
             assert!(this.run_as("pane.grid", json!({"count":4}), false, window, cx)["new_panes"].as_array().unwrap().is_empty());
+            // Not in the saved layout yet: still unlabeled.
+            this.unlabeled = [("t-grid-0", json!({"herdr.space":"s1"})), ("t-lost", json!({"herdr.space":"s2"}))].map(|(a, l)| (a.to_owned(), l)).into();
+            labeled.lock().unwrap().clear();
+            this.label_placed("", &Default::default(), cx);
+            assert_eq!(this.unlabeled.keys().collect::<Vec<_>>(), ["t-grid-0"]);
+            let saved = crate::mirror::Document::capture(&this.model, None);
+            this.label_placed("", &saved, cx);
+            assert!(this.unlabeled.is_empty());
         });
+        cx.run_until_parked();
+        let mut labeled = labeled.lock().unwrap().iter().map(|p| p["labels"]["herdr.space"].as_str().unwrap().to_owned()).collect::<Vec<_>>();
+        labeled.sort();
+        assert_eq!(labeled, ["s1", "s2"], "a terminal whose place was lost is labeled, to be placed again");
     }
 
     #[test]
