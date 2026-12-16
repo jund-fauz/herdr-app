@@ -65,8 +65,27 @@ The terminals run in herdr-core (`hc`), which keeps them alive when the
 window closes. `hc --help`: start, read, wait on and talk to terminals and
 agents. The app shows them and arranges them in spaces and tabs.
 
-Home: ~/.config/herdr-app (HERDR_APP_HOME picks another).
+Home: ~/.config/herdr-advanced (HERDR_APP_HOME picks another).
 ";
+
+/// Herdr Advanced runs beside the official Herdr: its own name, home folder
+/// and core session, so neither shows or changes the other's windows.
+const APP_NAME: &str = "Herdr Advanced";
+const APP_ID: &str = "herdr-advanced";
+
+/// Must run before anything reads the environment or starts a thread.
+fn keep_apart() {
+    let unset = |key| std::env::var_os(key).is_none_or(|v| v.is_empty());
+    if unset("HERDR_APP_HOME") {
+        let home = mods::app_dir().with_file_name(APP_ID);
+        // SAFETY: called first in main, with no other thread running.
+        unsafe { std::env::set_var("HERDR_APP_HOME", home) };
+    }
+    if unset("HC_SESSION") {
+        // SAFETY: as above.
+        unsafe { std::env::set_var("HC_SESSION", APP_ID) };
+    }
+}
 
 /// The folder tests put their scratch data in: `HERDR_TEST_TMPDIR` if set, else /var/tmp.
 #[cfg(test)]
@@ -109,8 +128,14 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     // Run by agents, on every prompt: nothing else may start or print.
     if args.get(1).is_some_and(|arg| arg == agent_resume::HOOK) {
+        // The uninstaller: agents must not keep calling a program that's gone.
+        if args.get(2).is_some_and(|arg| arg == "--remove") {
+            let _ = agent_resume::sync(false);
+            return;
+        }
         return agent_resume::run_hook(args.get(2).map(String::as_str));
     }
+    keep_apart();
     #[cfg(target_os = "macos")]
     macos_check::startup(&args);
     #[cfg(windows)]
@@ -212,7 +237,7 @@ fn main() {
         // Mods run programs already; the user's own links (dotfiles, Nix) may point out.
         .with_assets(herdr_shell::AppAssets::new(mods::app_dir()).following_links())
         .run(move |cx| {
-            cx.set_app_identity("dev.herdr.app", "Herdr");
+            cx.set_app_identity("dev.jundfauz.herdr-advanced", APP_NAME);
             let fonts = settings::BUNDLED_FONTS.iter().map(|f| std::borrow::Cow::Borrowed(*f)).collect();
             if let Err(e) = cx.text_system().add_fonts(fonts) {
                 tracing::warn!("bundled fonts not loaded: {e:#}");
@@ -274,7 +299,7 @@ pub fn open_main(core: std::sync::Arc<hc::Core>, requests: async_channel::Receiv
                 // macOS: always see-through, so a layout can draw its own title bar
                 // live; the app drags the window (window/titlebar.rs).
                 titlebar: Some(TitlebarOptions {
-                    title: Some("Herdr".into()),
+                    title: Some(APP_NAME.into()),
                     // Windows: hidden for good (it can't change live); the app draws it.
                     appears_transparent: cfg!(any(target_os = "macos", windows)),
                     traffic_light_position: cfg!(target_os = "macos").then(|| point(px(12.0), px(7.0))),
@@ -285,7 +310,7 @@ pub fn open_main(core: std::sync::Arc<hc::Core>, requests: async_channel::Receiv
                 // it to 20x20; turning it on later (a "system" layout) is fine.
                 window_decorations: Some(WindowDecorations::Client),
                 // Herdr Dev and other side-by-side builds get their own dock icon.
-                app_id: Some(std::env::var("HERDR_APP_ID").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "herdr-app".into())),
+                app_id: Some(std::env::var("HERDR_APP_ID").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| APP_ID.into())),
                 ..Default::default()
             };
             cx.open_window(options, |window, cx| cx.new(|cx| window::AppWindow::new(core, requests, window, cx)))
