@@ -2,6 +2,8 @@
 
 Read AGENTS.md for how the code is built and tested. This file adds the fork's own rules.
 
+**Read `notes/gotchas.md` before starting work**, and add new traps there (symptom, cause, correct approach). Notes are in Indonesian and follow Seamlink's format (`notes/README.md`): decisions in `notes/decisions/NNNN-short-title.md` (never rewritten, only superseded), daily work in `notes/journal/YYYY-MM-DD.md`. Update the index in `notes/README.md` with each new file.
+
 - **New features are on by default**, labelled ", experimental" in Settings, with a switch; a person's "off" is always kept. Same as Seamlink decision 0130 (a feature that is off never gets tested). Set by the user on 2026-12-16.
 - Runs beside the official Herdr: own home (`~/.config/herdr-advanced`), name and app id. Spaces and agents are shared through the official app's core session unless `sync_herdr` is false (then `HC_SESSION=herdr-advanced`). Shared means the layout document must stay readable by the official app: no new node types or fields it would reject (`keep_apart` in src/main.rs). Keep it that way when merging `upstream/master`.
 - Never build with `HERDR_APP_RELEASE`: it would update itself to the official release.
