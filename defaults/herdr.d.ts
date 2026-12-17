@@ -64,12 +64,12 @@ export function playSound(sound: string): null;
  * Tabs: tab.new {name?, space?, folder?, argv?, task?, focus?} (argv: an agent, task: its first message)
  *   or {name?, space?, mod, props?, focus?} (a tab whose only pane is a mod),
  *   tab.close {id?}, tab.rename {id?, name}, tab.move {id?, index | by} (by: -1 left, 1 right, wrapping), tab.select {index | id},
- *   tab.next, tab.prev.
+ *   tab.join {id, into?} (its panes, still running, into the active or another tab, up to 4), tab.next, tab.prev.
  * New spaces and tabs take focus by default. Boolean focus: false keeps the shown
  * space, selected tab and keyboard focus; background tabs are appended in creation order.
  * With no space shown, a new space is shown even with focus: false.
  * Panes: pane.split {direction: "right" | "down", pane?}, pane.close {pane?}, pane.zoom {pane?}, pane.rename {pane?, name},
- *   pane.resize {direction, pane?, px?}, pane.grid {count: 2 | 3 | 4, pane?} (its tab as equal panes, 4 a square; starts the missing terminals),
+ *   pane.resize {direction, pane?, px?}, pane.grid {count: 2 | 3 | 4, pane?} (its tab as equal panes, 4 a square; starts the missing terminals), pane.detach {pane?} (into a tab of its own),
  *   pane.focus {pane | terminal}, pane.go {direction}, pane.swap {pane?, direction | target}.
  *   Pane menus get target { pane, terminal }.
  * Terminals: terminal.open {argv?, folder?, place?: "tab" | "right" | "down"}, terminal.kill {terminal},

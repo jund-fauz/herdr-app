@@ -101,6 +101,15 @@ Move a tab (the active one if no id) to a position in its space (1 = first), or 
 | `index` | no |
 | `by` | no |
 
+## `tab.join`
+
+Move a tab's panes, still running, into another tab (default: the active one) of the same machine, as a grid of up to 4 equal panes. The emptied tab goes away.
+
+| Argument | Required |
+|---|---|
+| `id` | yes |
+| `into` | no |
+
 ## `pane.split`
 
 Split a pane (default: the focused one) "right" or "down" with a new terminal, or with a mod (`mod`, its `props`) beside it.
@@ -120,6 +129,14 @@ Arrange a pane's tab (default: the focused one) as a grid of 2 to 4 equal panes 
 | Argument | Required |
 |---|---|
 | `count` | yes |
+| `pane` | no |
+
+## `pane.detach`
+
+Move a pane (default: the focused one), still running, out of its tab into a tab of its own.
+
+| Argument | Required |
+|---|---|
 | `pane` | no |
 
 ## `pane.close`

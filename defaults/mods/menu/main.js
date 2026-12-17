@@ -21,6 +21,20 @@ async function checkout(folder, on) {
   return common.stdout.trim() === `${top.stdout.trim()}/.git` ? "main" : "linked";
 }
 
+// Tabs of a space whose panes fit beside a tab's, as [tab, what it's called].
+function joinable(tab) {
+  const space = spaces().find((s) => s.tabs.some((t) => t.id === tab));
+  const own = space?.tabs.find((t) => t.id === tab);
+  if (!own) return [];
+  return space.tabs.filter((t) => t.id !== tab && t.panes > 0 && t.panes + own.panes <= 4).map((t) => [t, tabLabel(t)]);
+}
+
+function tabLabel(t) {
+  const first = panes().find((p) => p.tab === t.id);
+  const name = (!t.named && (first?.name || first?.title)) || t.name;
+  return name.length > 26 ? `${name.slice(0, 25)}…` : name;
+}
+
 function items(p, git) {
   p = p ?? {};
   const tg = p.target ?? {};
@@ -46,6 +60,9 @@ function items(p, git) {
               // The tab filled up to that many panes, the largest a square.
               ...[2, 3, 4].filter((n) => n > count).map((n) => [n === 4 ? "4 panes (square)" : `${n} panes`, "pane.grid", { count: n, pane: tg.pane }]),
               ...(count === 4 ? [["Arrange in a square", "pane.grid", { count: 4, pane: tg.pane }]] : []),
+              // Terminals already open in other tabs, moved here still running.
+              ...joinable(me.tab).map(([t, name]) => [`Bring in tab ${t.index}: ${name}`, "tab.join", { id: t.id, into: me.tab }]),
+              ...(count > 1 ? [["Move to its own tab", "pane.detach", { pane: tg.pane }]] : []),
               ["Zoom", "pane.zoom", { pane: tg.pane }],
             ]
           : []),
@@ -64,6 +81,7 @@ function items(p, git) {
       return [
         ["Rename", "tab.rename", { id: tg.id }],
         ["New tab", "tab.new", { space: tg.space }],
+        ...joinable(tg.id).filter(([t]) => t.active).map(([t, name]) => [`Show beside ${name}`, "tab.join", { id: tg.id, into: t.id }]),
         ["Close", "tab.close", { id: tg.id }],
       ];
     case "space":
@@ -86,7 +104,7 @@ function items(p, git) {
 }
 
 function menuIcon(command, args) {
-  const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command.endsWith(".new") ? "plus" : command === "worktree" ? "git-branch" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.grid" ? "layout-grid" : command === "pane.zoom" ? "square" : "terminal";
+  const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command.endsWith(".new") ? "plus" : command === "worktree" ? "git-branch" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.grid" || command === "tab.join" ? "layout-grid" : command === "pane.zoom" ? "square" : "terminal";
   return `mods/workspace-chrome/${name}.svg`;
 }
 

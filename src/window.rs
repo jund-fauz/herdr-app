@@ -2965,6 +2965,16 @@ impl AppWindow {
         }
     }
 
+    /// Moved panes' terminals get their new space and tab labels once the layout is saved.
+    fn relabel(&mut self, panes: &[String]) {
+        for pane in panes {
+            let (Some(addr), Some(space), Some(tab)) = (self.model.address_of(pane), self.model.space_of(pane), self.model.tab_of(pane)) else { continue };
+            let on = addr.split_once('/').map(|(m, _)| m);
+            let labels = json!({ "herdr.space": crate::mirror::local(&space.id, on), "herdr.tab": crate::mirror::local(&tab.id, on) });
+            self.unlabeled.insert(addr, labels);
+        }
+    }
+
     /// Labels new terminals with their space and tab, now that the saved layout
     /// shows them. One whose place was lost to another screen's write is labeled
     /// too, so it's placed again instead of running unseen.
@@ -3624,7 +3634,7 @@ impl AppWindow {
             if !args.is_object() { args = json!({}); }
             args["machine"] = json!(machine);
         }
-        if matches!(name, "space.new" | "space.close" | "space.rename" | "space.move" | "tab.new" | "tab.close" | "tab.rename" | "tab.move" | "pane.split" | "pane.grid" | "pane.close" | "pane.swap" | "pane.rename" | "pane.resize" | "terminal.keep" | "terminal.park") {
+        if matches!(name, "space.new" | "space.close" | "space.rename" | "space.move" | "tab.new" | "tab.close" | "tab.rename" | "tab.move" | "tab.join" | "pane.split" | "pane.grid" | "pane.detach" | "pane.close" | "pane.swap" | "pane.rename" | "pane.resize" | "terminal.keep" | "terminal.park") {
             let node = ["id", "space", "pane"].into_iter().find_map(|k| Self::arg(&args, k));
             let target = node.and_then(|id| self.model.space(id).or_else(|| self.model.space_of(id))).or_else(|| self.model.active_space());
             let machine = if name == "space.new" { Self::arg(&args, "machine") }
@@ -3826,6 +3836,25 @@ impl AppWindow {
                     _ => return self.fail("tab.move needs index or by"),
                 };
                 if !moved { return self.fail(format!("no tab {id:?}")); }
+            }
+            "tab.join" => {
+                let Some(id) = Self::owned(a, "id") else { return self.fail("tab.join needs id") };
+                let Some(into) = Self::owned(a, "into").or(active_ctx) else { return self.fail("no tab to join") };
+                match self.model.join_tab(&id, &into) {
+                    Ok(panes) => {
+                        self.relabel(&panes);
+                        self.reply = Some(json!({ "ok": true, "tab": into, "panes": panes }));
+                    }
+                    Err(e) => return self.fail(e),
+                }
+            }
+            "pane.detach" => {
+                let Some(pane) = Self::owned(a, "pane").or_else(|| self.model.focused_pane()) else { return self.fail("no pane to detach") };
+                let machine = self.model.space_of(&pane).and_then(|s| s.machine.clone());
+                let tab = self.model.fresh_id_on("tb", machine.as_deref());
+                if let Err(e) = self.model.detach_pane(&pane, &tab) { return self.fail(e); }
+                self.relabel(std::slice::from_ref(&pane));
+                self.reply = Some(json!({ "ok": true, "tab": tab, "pane": pane }));
             }
             "pane.rename" => {
                 let Some(pane) = Self::owned(a, "pane").or_else(|| self.model.focused_pane()) else { return self.fail("no pane to rename") };
@@ -6235,7 +6264,7 @@ fn swap_by(args: &Value) -> Result<SwapBy<'_>, String> {
 
 fn needs_model_pane(name: &str, args: &Value) -> bool {
     match name {
-        "pane.split" | "pane.grid" | "pane.close" | "pane.zoom" | "pane.swap" | "pane.rename" | "pane.resize" | "terminal.show" => AppWindow::arg(args, "pane").is_none(),
+        "pane.split" | "pane.grid" | "pane.detach" | "pane.close" | "pane.zoom" | "pane.swap" | "pane.rename" | "pane.resize" | "terminal.show" => AppWindow::arg(args, "pane").is_none(),
         "pane.go" => true,
         "terminal.open" | "terminal.keep" => matches!(AppWindow::arg(args, "place"), Some("right" | "down")),
         _ => false,
