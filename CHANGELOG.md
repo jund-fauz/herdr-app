@@ -1,5 +1,18 @@
 # Herdr changelog
 
+## [0.2.0] - 2026-12-17
+
+First version of Herdr Advanced, on top of Herdr 0.1.21.
+
+### New
+- **Bring terminals from other tabs side by side.** Right-click a terminal and pick a tab to bring in, up to 4 in a square. They keep running, and "Move to its own tab" takes one back out.
+- **Up to 4 panes in a square.** Right-click a terminal and choose 2, 3 or 4 panes.
+- **Agents reopen after a restart.** Claude Code and Codex come back in their panes, in the same conversation. Experimental; turn it off in Settings › Agents.
+- **The same spaces and agents as the Herdr app,** when both are installed. Experimental; turn it off in Settings › Agents.
+
+### Fixed
+- The terminal's right-click menu shows all its items instead of cutting off the last ones.
+
 ## [0.1.21] - 2026-12-08
 
 ### New
