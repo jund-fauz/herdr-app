@@ -351,7 +351,7 @@ Properties any node can have:
 A personal terminal menu replaces the whole menu; it doesn't merge items.
 Create `mods/my-menu/main.js` and `mod.json` (e.g.
 `{"place":"none","overlay":{"width":280,"height":100}}`), then set the layout root's
-`"terminal_menu": "my-menu"`. It opens as a pointer popup, default 220×260 px;
+`"terminal_menu": "my-menu"`. It opens as a pointer popup, default 220×640 px;
 its `mod.json` overlay width/height override those defaults. It gets
 `props()` = `{tab: "pane", target: {pane, terminal}, overlay}`. Always use
 `target.terminal` or `target.pane` in actions, not the focused terminal:
