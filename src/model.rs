@@ -438,10 +438,12 @@ impl Model {
         let (from, shown) = (tab.id.clone(), self.active_tab().is_some_and(|t| t.id == tab.id));
         let mut node = tab.root.find(pane).unwrap().clone();
         node.size = None;
+        // Its name is the tab's again.
+        let name = node.title.take().unwrap_or_default();
         self.remove_pane(pane);
         let space = self.spaces.iter_mut().find(|s| s.tab(&from).is_some()).unwrap();
         let at = space.tabs.iter().position(|t| t.id == from).unwrap() + 1;
-        space.tabs.insert(at, Tab::with_pane(id, "", node));
+        space.tabs.insert(at, Tab::with_pane(id, &name, node));
         if shown { self.select_tab(id); }
         Ok(())
     }
@@ -1134,6 +1136,9 @@ mod tests {
         }
         assert_eq!(format!("{:?}", m.spaces), before);
 
+        m.detach_pane("y1", "c7").unwrap();
+        assert_eq!(m.tab("c7").unwrap().name, "build");
+        m.join_tab("c7", "c1").unwrap();
         m.detach_pane("z2", "c5").unwrap();
         assert_eq!(m.spaces[0].tabs.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), ["c1", "c5", "c4"]);
         assert_eq!(m.active_tab().unwrap().id, "c5");

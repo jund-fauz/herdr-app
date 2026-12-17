@@ -6314,7 +6314,7 @@ fn mod_overlay(dir: &std::path::Path) -> Value {
 fn terminal_menu_spec(name: &str, defaults: &Value, tab: &str, target: Value) -> Value {
     json!({ "mod": name, "kind": "popup",
         "width": defaults.get("width").and_then(Value::as_f64).unwrap_or(220.0),
-        "height": defaults.get("height").and_then(Value::as_f64).unwrap_or(260.0),
+        "height": defaults.get("height").and_then(Value::as_f64).unwrap_or(640.0),
         "props": { "tab": tab, "target": target } })
 }
 
@@ -10428,7 +10428,7 @@ export default class Probe extends View { render() { return div().child("probe")
         let target = json!({ "pane": "p2", "terminal": "t8" });
         let stock = super::terminal_menu_spec("menu", &json!({}), "pane", target.clone());
         assert_eq!(stock["width"], 220.0);
-        assert_eq!(stock["height"], 260.0);
+        assert_eq!(stock["height"], 640.0);
         let custom = super::terminal_menu_spec("personal-menu", &json!({"kind": "dialog", "width": 310, "height": 120}), "pane", target.clone());
         assert_eq!(custom["mod"], "personal-menu");
         assert_eq!(custom["kind"], "popup");
@@ -10437,7 +10437,7 @@ export default class Probe extends View { render() { return div().child("probe")
         assert_eq!(custom["props"], json!({"tab": "pane", "target": target}));
         let partial = super::terminal_menu_spec("personal-menu", &json!({"width": 0.4}), "pane", json!({}));
         assert_eq!(partial["width"], 0.4);
-        assert_eq!(partial["height"], 260.0);
+        assert_eq!(partial["height"], 640.0);
     }
 
     #[test]

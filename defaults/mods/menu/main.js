@@ -195,6 +195,7 @@ export default class Menu extends View {
       .track_focus(this.handle)
       .w_full()
       .min_h(0)
+      .overflow_y_scroll()
       .p(5)
       .bg(t.popover)
       .text_size(12.8)
@@ -209,6 +210,7 @@ export default class Menu extends View {
       .children(
         list.map((it, i) =>
           v_flex()
+            .flex_none()
             .when(i > 0 && (it[1].endsWith(".close") || it[1] === "app.help" || (it[1] === "app.theme" && list[i - 1][1] !== "app.theme")), el => el.child(div().mx(7).my(4).h(1).bg(t.border)))
             .child(h_flex()
             .id(`mi-${i}`)
