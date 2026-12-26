@@ -5,7 +5,7 @@ Baca file ini sebelum mulai kerja. Setiap kali menemukan jebakan baru, tambahkan
 ## Build
 
 - **Mengubah `Cargo.toml` membuat tes `third_party_notices_are_current_and_complete` gagal.** Sebab: sidik jari file itu dicatat di `THIRD-PARTY-NOTICES`. Perbarui sidik jarinya setiap kali `Cargo.toml` berubah.
-- **`cargo` bawaan di PC ini memakai toolchain GNU.** App ini butuh MSVC: pakai `cargo +stable-x86_64-pc-windows-msvc`, Zig 0.16.0, dan libclang. Semuanya disiapkan oleh `C:\Users\mujad\.cache\herdr-build\env.ps1`.
+- **`cargo` bawaan di PC ini memakai toolchain GNU.** App ini butuh MSVC: pakai `cargo +stable-x86_64-pc-windows-msvc`, Zig 0.16.0, dan libclang. Folder toolchain lama `C:\Users\mujad\.cache\herdr-build` sudah dihapus (2026-12-20); kalau perlu build lokal, siapkan ulang lalu hapus folder target setelahnya.
 - **Sesi lain bisa sedang build di PC yang sama.** Sebelum menghentikan `cargo` atau `rustc`, cek proses induknya, dan hentikan hanya milik sendiri.
 
 ## Tes
